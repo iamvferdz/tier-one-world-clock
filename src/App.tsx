@@ -246,26 +246,28 @@ function App() {
           <p>Live local times across key Tier 1 content markets.</p>
         </section>
 
-        <section className="local-time-card" aria-label="Your local time">
-          <div>
-            <span className="feature-label">YOUR LOCAL TIME</span>
-            <div className={`local-time${showSeconds ? ' with-seconds' : ''}`}>{localTime.time}<small>{localTime.period}</small></div>
-            <p>{localCity} <span>·</span> {localTimezone}</p>
-          </div>
-          <div className="local-date">
-            <span>{localTime.date}</span>
-            <strong>{offsetLabel(now, localTimezone)}</strong>
-          </div>
-          <Clock3 className="feature-decoration" size={140} aria-hidden="true" />
-        </section>
+        <div className="dashboard-feature-row">
+          <section className="local-time-card" aria-label="Your local time">
+            <div>
+              <span className="feature-label">YOUR LOCAL TIME</span>
+              <div className={`local-time${showSeconds ? ' with-seconds' : ''}`}>{localTime.time}<small>{localTime.period}</small></div>
+              <p>{localCity} <span>·</span> {localTimezone}</p>
+            </div>
+            <div className="local-date">
+              <span>{localTime.date}</span>
+              <strong>{offsetLabel(now, localTimezone)}</strong>
+            </div>
+            <Clock3 className="feature-decoration" size={140} aria-hidden="true" />
+          </section>
 
-        <section className="map-preview-card">
-          <div className="map-preview-heading">
-            <div><span className="eyebrow"><Sun size={13} /> LIVE MAP</span><h2>Day &amp; night around the world</h2><p>See which parts of the world are in daylight right now.</p></div>
-            <button type="button" onClick={() => setPage('map')}><MapIcon size={15} /> Open full map</button>
-          </div>
-          <DayNightMap now={now} compact location={location} favoriteClocks={mapFavoriteClocks} />
-        </section>
+          <section className="map-preview-card">
+            <div className="map-preview-heading">
+              <div><span className="eyebrow"><Sun size={13} /> LIVE MAP</span><h2>Day &amp; night around the world</h2><p>See which parts of the world are in daylight right now.</p></div>
+              <button type="button" onClick={() => setPage('map')}><MapIcon size={15} /> Open full map</button>
+            </div>
+            <DayNightMap now={now} compact location={location} favoriteClocks={mapFavoriteClocks} />
+          </section>
+        </div>
 
         <section className="section-heading">
           <div>
