@@ -112,10 +112,11 @@ function App() {
   const countryTimezones = selectedCountry ? getTimezonesForCountry(selectedCountry.id) ?? [] : []
   const selectedClockExists = clocks.some((city) => city.timezone === selectedTimezone)
   const favoriteClocks = clocks.filter((city) => favoriteTimezones.includes(city.timezone))
-  const mapFavoriteClocks = favoriteClocks.map((city) => ({
+  const mapClocks = clocks.map((city) => ({
     city: city.city,
     countryCode: getCountryForTimezone(city.timezone)?.id ?? '',
     location: city.location,
+    favorite: favoriteTimezones.includes(city.timezone),
   }))
   const mapCountry = countryById.get(mapCountryId)
   const mapCountryTimezones = mapCountry ? getTimezonesForCountry(mapCountry.id) ?? [] : []
@@ -265,17 +266,9 @@ function App() {
               <div><span className="eyebrow"><Sun size={13} /> LIVE MAP</span><h2>Day &amp; night around the world</h2><p>See which parts of the world are in daylight right now.</p></div>
               <button type="button" onClick={() => setPage('map')}><MapIcon size={15} /> Open full map</button>
             </div>
-            <DayNightMap now={now} compact location={location} favoriteClocks={mapFavoriteClocks} />
+            <DayNightMap now={now} compact location={location} clocks={mapClocks} />
           </section>
         </div>
-
-        <section className="section-heading">
-          <div>
-            <h2>Tier 1 markets</h2>
-            <p>United States, United Kingdom, Canada, Australia, New Zealand, and Germany.</p>
-          </div>
-          <span className="live-tag"><i /> LIVE</span>
-        </section>
 
         <div className="add-clock-area">
           <button className="add-clock-button" type="button" aria-expanded={showAddClock} onClick={() => setShowAddClock((open) => !open)}>
@@ -321,6 +314,13 @@ function App() {
             : <p className="favorites-empty"><Heart size={16} /> Star any clock to keep it handy here.</p>}
         </section>
 
+        <section className="section-heading">
+          <div>
+            <h2>All clocks</h2>
+            <p>Default Tier 1 markets and any clocks you have added.</p>
+          </div>
+          <span className="live-tag"><i /> LIVE</span>
+        </section>
         <section className="world-clock-grid" aria-label="World clocks">
           {clocks.map((city) => <ClockTile key={city.code} city={city} now={now} showSeconds={showSeconds} favorite={favoriteTimezones.includes(city.timezone)} onToggleFavorite={() => toggleFavorite(city.timezone)} removable={addedClocks.some((clock) => clock.timezone === city.timezone)} onRemove={() => removeClock(city.timezone)} />)}
         </section>
@@ -403,7 +403,7 @@ function App() {
                 interactive
                 showSeconds={showSeconds}
                 location={location}
-                favoriteClocks={mapFavoriteClocks}
+                clocks={mapClocks}
                 selectedCountryCode={mapCountryId}
                 hoveredCountryCode={hoveredMapCountryId}
                 onSelectCountry={selectMapCountry}

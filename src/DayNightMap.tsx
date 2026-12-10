@@ -42,10 +42,11 @@ export interface MapLocation {
   longitude: number
 }
 
-export interface MapFavoriteClock {
+export interface MapClockMarker {
   city: string
   countryCode: string
   location?: MapLocation
+  favorite: boolean
 }
 
 export function countryCodeAtLocation(location: MapLocation) {
@@ -78,7 +79,7 @@ interface DayNightMapProps {
   interactive?: boolean
   showSeconds?: boolean
   location?: MapLocation | null
-  favoriteClocks?: MapFavoriteClock[]
+  clocks?: MapClockMarker[]
   selectedCountryCode?: string
   hoveredCountryCode?: string
   onSelectCountry?: (countryCode: string) => void
@@ -91,28 +92,28 @@ export default function DayNightMap({
   interactive = false,
   showSeconds = false,
   location,
-  favoriteClocks = [],
+  clocks = [],
   selectedCountryCode,
   hoveredCountryCode,
   onSelectCountry,
   onHoverCountry,
 }: DayNightMapProps) {
   const minute = Math.floor(now.getTime() / 60_000)
-  const { nightPath, locationPoint, favoritePoints } = useMemo(() => {
+  const { nightPath, locationPoint, clockPoints } = useMemo(() => {
     const sun = getSubsolarPoint(new Date(minute * 60_000))
     const nightCircle = geoCircle()
       .center([normalizeLongitude(sun.longitude + 180), -sun.latitude])
       .radius(90)
       .precision(1)()
     const fallbackCounts = new Map<string, number>()
-    const favoritePoints = favoriteClocks.flatMap((favorite) => {
-      let coordinates: [number, number] | undefined = favorite.location
-        ? [favorite.location.longitude, favorite.location.latitude]
-        : countryCentroids.get(favorite.countryCode)
+    const clockPoints = clocks.flatMap((clock) => {
+      let coordinates: [number, number] | undefined = clock.location
+        ? [clock.location.longitude, clock.location.latitude]
+        : countryCentroids.get(clock.countryCode)
       if (!coordinates) return []
-      if (!favorite.location) {
-        const index = fallbackCounts.get(favorite.countryCode) ?? 0
-        fallbackCounts.set(favorite.countryCode, index + 1)
+      if (!clock.location) {
+        const index = fallbackCounts.get(clock.countryCode) ?? 0
+        fallbackCounts.set(clock.countryCode, index + 1)
         if (index > 0) {
           const angle = index * 2.4
           coordinates = [
@@ -122,14 +123,14 @@ export default function DayNightMap({
         }
       }
       const point = projection(coordinates)
-      return point ? [{ city: favorite.city, point }] : []
+      return point ? [{ city: clock.city, favorite: clock.favorite, point }] : []
     })
     return {
       nightPath: path(nightCircle) ?? '',
       locationPoint: location ? projection([location.longitude, location.latitude]) : null,
-      favoritePoints,
+      clockPoints,
     }
-  }, [favoriteClocks, location, minute])
+  }, [clocks, location, minute])
 
   return (
     <div className={`daynight-map ${compact ? 'daynight-map-compact' : ''}`}>
@@ -178,10 +179,10 @@ export default function DayNightMap({
           {!compact && <g className="map-continent-labels" pointerEvents="none" aria-hidden="true">
             {continentLabels.map(({ name, point }) => <text key={name} x={point[0]} y={point[1]}>{name}</text>)}
           </g>}
-          {favoritePoints.map(({ city, point }, index) => <g key={`${city}-${index}`} className="map-favorite-marker" aria-label={`Favorite clock: ${city}`}>
+          {clockPoints.map(({ city, favorite, point }, index) => <g key={`${city}-${index}`} className={`map-clock-marker${favorite ? ' map-clock-marker-favorite' : ''}`} aria-label={`${favorite ? 'Favorite' : 'Country'} clock: ${city}`}>
             <circle cx={point[0]} cy={point[1]} r="3.5" />
             <text x={point[0] + 7} y={point[1] - 5}>{city}</text>
-            <title>{city} favorite clock location</title>
+            <title>{city} {favorite ? 'favorite' : 'country'} clock location</title>
           </g>)}
           {locationPoint && <g className="user-location-marker" aria-label="Your location">
             <circle cx={locationPoint[0]} cy={locationPoint[1]} r="13" className="location-marker-halo" />
@@ -194,6 +195,9 @@ export default function DayNightMap({
       {!compact && <div className="map-legend">
         <span><Sun size={15} /> Daylight</span>
         <span><Moon size={14} /> Night</span>
+        <span><i className="map-legend-marker map-legend-clock" /> Country clocks</span>
+        <span><i className="map-legend-marker map-legend-favorite" /> Favorites</span>
+        <span><i className="map-legend-marker map-legend-location" /> Your location</span>
         <span className="map-live-note">Sun position and day/night boundary follow map time</span>
       </div>}
       {interactive && <div className="solar-time-ruler" aria-label="Approximate solar time by longitude">
