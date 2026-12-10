@@ -346,54 +346,56 @@ function App() {
             <h1>Day &amp; Night Map</h1>
             <p>A live view of daylight and nighttime across the whole world.</p>
           </section>
-          <div className="map-top-bar">
-            <div className="map-local-time">
-              <span className="map-panel-eyebrow"><Clock3 size={14} /> YOUR LOCAL TIME</span>
-              <strong className={showSeconds ? 'with-seconds' : undefined}>{localTime.time}<small>{localTime.period}</small></strong>
-              <span>{localCity} · {localTimezone}</span>
-              <em>{location ? 'Exact location marked' : 'Approximate country from your device time zone'}</em>
-            </div>
-            <div className="map-location-control">
-              <button type="button" className={locationStatus === 'located' ? 'location-button location-button-active' : 'location-button'} onClick={requestUserLocation} disabled={locationStatus === 'requesting'}>
-                <LocateFixed size={16} />
-                {locationStatus === 'requesting' ? 'Finding your location…' : locationStatus === 'located' ? 'Update my location' : 'Show my location'}
-              </button>
-              <p>{locationError || 'Your browser will ask permission. Location stays on this device and is not saved.'}</p>
-            </div>
-          </div>
-          <section className="map-timeline-panel" aria-label="Map time controls">
-            <div className="map-timeline-heading">
-              <div>
-                <span className="map-panel-eyebrow"><Clock3 size={14} /> MAP TIME · UTC</span>
-                <strong>{mapTimeParts.time}<small>{mapTimeParts.period}</small></strong>
-                <span>{mapTimeParts.date}</span>
+          <div className="map-time-controls-row">
+            <div className="map-top-bar">
+              <div className="map-local-time">
+                <span className="map-panel-eyebrow"><Clock3 size={14} /> YOUR LOCAL TIME</span>
+                <strong className={showSeconds ? 'with-seconds' : undefined}>{localTime.time}<small>{localTime.period}</small></strong>
+                <span>{localCity} · {localTimezone}</span>
+                <em>{location ? 'Exact location marked' : 'Approximate country from your device time zone'}</em>
               </div>
-              <button type="button" className="map-live-button" disabled={selectedMapTime === null} onClick={() => setSelectedMapTime(null)}>
-                {selectedMapTime === null ? 'LIVE' : 'Return to live'}
-              </button>
+              <div className="map-location-control">
+                <button type="button" className={locationStatus === 'located' ? 'location-button location-button-active' : 'location-button'} onClick={requestUserLocation} disabled={locationStatus === 'requesting'}>
+                  <LocateFixed size={16} />
+                  {locationStatus === 'requesting' ? 'Finding your location…' : locationStatus === 'located' ? 'Update my location' : 'Show my location'}
+                </button>
+                <p>{locationError || 'Your browser will ask permission. Location stays on this device and is not saved.'}</p>
+              </div>
             </div>
-            <label className="map-timeline-control">
-              <input
-                type="range"
-                aria-label="Select map time in UTC"
-                min="0"
-                max="1439"
-                step="1"
-                value={mapTimelineValue}
-                aria-valuetext={`${mapTimeParts.time} ${mapTimeParts.period} UTC`}
-                onChange={(event) => {
-                  const minutes = Number(event.target.value)
-                  const selectedTime = new Date(displayedMapTime)
-                  selectedTime.setUTCHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
-                  setSelectedMapTime(selectedTime)
-                }}
-              />
-              <span className="map-timeline-ticks" aria-hidden="true">
-                <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span>
-              </span>
-            </label>
-            <p className="map-timeline-help">Drag the ruler to preview daylight and night at another UTC time.</p>
-          </section>
+            <section className="map-timeline-panel" aria-label="Map time controls">
+              <div className="map-timeline-heading">
+                <div>
+                  <span className="map-panel-eyebrow"><Clock3 size={14} /> MAP TIME · UTC</span>
+                  <strong>{mapTimeParts.time}<small>{mapTimeParts.period}</small></strong>
+                  <span>{mapTimeParts.date}</span>
+                </div>
+                <button type="button" className="map-live-button" disabled={selectedMapTime === null} onClick={() => setSelectedMapTime(null)}>
+                  {selectedMapTime === null ? 'LIVE' : 'Return to live'}
+                </button>
+              </div>
+              <label className="map-timeline-control">
+                <input
+                  type="range"
+                  aria-label="Select map time in UTC"
+                  min="0"
+                  max="1439"
+                  step="1"
+                  value={mapTimelineValue}
+                  aria-valuetext={`${mapTimeParts.time} ${mapTimeParts.period} UTC`}
+                  onChange={(event) => {
+                    const minutes = Number(event.target.value)
+                    const selectedTime = new Date(displayedMapTime)
+                    selectedTime.setUTCHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
+                    setSelectedMapTime(selectedTime)
+                  }}
+                />
+                <span className="map-timeline-ticks" aria-hidden="true">
+                  <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:59</span>
+                </span>
+              </label>
+              <p className="map-timeline-help">Drag the ruler to preview daylight and night at another UTC time.</p>
+            </section>
+          </div>
           <div className="map-explorer-layout">
             <aside className="map-country-panel" aria-live="polite">
               <span className="map-panel-eyebrow"><Globe2 size={14} /> {isCountryPreview ? 'COUNTRY PREVIEW' : 'SELECTED COUNTRY'}</span>
