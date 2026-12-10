@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoCentroid, geoCircle, geoContains, geoEqualEarth, geoGraticule10, geoPath } from 'd3-geo'
 import { feature } from 'topojson-client'
+import { getCountryCode } from 'countries-list'
 import { numericToAlpha2 } from 'i18n-iso-countries'
 import world from 'world-atlas/countries-110m.json'
 import { Minus, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
@@ -14,14 +15,27 @@ const projection = geoEqualEarth().fitSize([width, height], { type: 'Sphere' })
 const path = geoPath(projection)
 const landPath = path(feature(world, world.objects.land)) ?? ''
 const countryFeatures = feature(world, world.objects.countries).features
-const countryPaths = countryFeatures.map((country) => ({
-  id: String(country.id ?? ''),
-  countryCode: numericToAlpha2(String(country.id ?? '')),
-  name: country.properties?.name ?? 'Unknown country',
-  path: path(country) ?? '',
-}))
+function countryCodeForFeature(id: string, name: string) {
+  return numericToAlpha2(id) ?? (getCountryCode(name) || undefined)
+}
+
+function countrySelectionIdForFeature(id: string, name: string) {
+  return countryCodeForFeature(id, name) ?? `map:${id || name}`
+}
+
+const countryPaths = countryFeatures.map((country) => {
+  const id = String(country.id ?? '')
+  const name = country.properties?.name ?? 'Unknown country'
+  return {
+    id,
+    countryCode: countryCodeForFeature(id, name),
+    selectionId: countrySelectionIdForFeature(id, name),
+    name,
+    path: path(country) ?? '',
+  }
+})
 const countryCentroids = new Map(countryFeatures.map((country) => [
-  numericToAlpha2(String(country.id ?? '')),
+  countryCodeForFeature(String(country.id ?? ''), country.properties?.name ?? ''),
   geoCentroid(country),
 ]))
 const continentLabels = [
@@ -51,9 +65,9 @@ export interface MapClockMarker {
   favorite: boolean
 }
 
-export function countryCodeAtLocation(location: MapLocation) {
+export function countrySelectionIdAtLocation(location: MapLocation) {
   const country = countryFeatures.find((feature) => geoContains(feature, [location.longitude, location.latitude]))
-  return country ? numericToAlpha2(String(country.id ?? '')) : undefined
+  return country ? countrySelectionIdForFeature(String(country.id ?? ''), country.properties?.name ?? 'Unknown country') : undefined
 }
 
 function normalizeLongitude(longitude: number) {
@@ -101,10 +115,10 @@ interface DayNightMapProps {
   showSeconds?: boolean
   location?: MapLocation | null
   clocks?: MapClockMarker[]
-  selectedCountryCode?: string
-  hoveredCountryCode?: string
-  onSelectCountry?: (countryCode: string) => void
-  onHoverCountry?: (countryCode: string | undefined) => void
+  selectedCountryId?: string
+  hoveredCountryId?: string
+  onSelectCountry?: (selectionId: string) => void
+  onHoverCountry?: (selectionId: string | undefined) => void
 }
 
 export default function DayNightMap({
@@ -114,14 +128,14 @@ export default function DayNightMap({
   showSeconds = false,
   location,
   clocks = [],
-  selectedCountryCode,
-  hoveredCountryCode,
+  selectedCountryId,
+  hoveredCountryId,
   onSelectCountry,
   onHoverCountry,
 }: DayNightMapProps) {
   const [mapZoom, setMapZoom] = useState({ scale: 1, x: 0, y: 0 })
   const [isPanning, setIsPanning] = useState(false)
-  const dragStart = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number; moved: boolean; countryCode?: string } | null>(null)
+  const dragStart = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number; moved: boolean; selectionId?: string } | null>(null)
   const suppressClick = useRef(false)
   const mapSvgRef = useRef<SVGSVGElement>(null)
   const mapZoomRef = useRef(mapZoom)
@@ -178,8 +192,8 @@ export default function DayNightMap({
       if (event.button !== 0) return
       event.preventDefault()
       suppressClick.current = false
-      const countryCode = event.target instanceof Element
-        ? event.target.closest<SVGPathElement>('[data-map-country-code]')?.dataset.mapCountryCode
+      const selectionId = event.target instanceof Element
+        ? event.target.closest<SVGPathElement>('[data-map-country-id]')?.dataset.mapCountryId
         : undefined
       dragStart.current = {
         pointerId: event.pointerId,
@@ -188,7 +202,7 @@ export default function DayNightMap({
         x: mapZoomRef.current.x,
         y: mapZoomRef.current.y,
         moved: false,
-        countryCode,
+        selectionId,
       }
       svg.setPointerCapture(event.pointerId)
       setIsPanning(true)
@@ -212,8 +226,8 @@ export default function DayNightMap({
       if (svg.hasPointerCapture(event.pointerId)) {
         svg.releasePointerCapture(event.pointerId)
       }
-      if (event.type === 'pointerup' && !start.moved && start.countryCode) {
-        onSelectCountry?.(start.countryCode)
+      if (event.type === 'pointerup' && !start.moved) {
+        onSelectCountry?.(start.selectionId ?? '')
       }
     }
     const handleClickCapture = (event: MouseEvent) => {
@@ -266,7 +280,7 @@ export default function DayNightMap({
           <path d={graticulePath} fill="none" stroke="#aac4ce" strokeOpacity=".2" strokeWidth=".55" />
           {countryPaths.map((country, index) => {
             const code = country.countryCode
-            const active = code && (code === selectedCountryCode || code === hoveredCountryCode)
+            const active = country.selectionId === selectedCountryId || country.selectionId === hoveredCountryId
             return <path
               key={`${country.id}-${index}`}
               d={country.path}
@@ -278,15 +292,16 @@ export default function DayNightMap({
               role={interactive ? 'button' : undefined}
               tabIndex={interactive ? 0 : undefined}
               aria-label={interactive ? country.name : undefined}
-              aria-pressed={interactive && code ? code === selectedCountryCode : undefined}
+              aria-pressed={interactive ? country.selectionId === selectedCountryId : undefined}
               data-map-country-code={code}
-              onMouseEnter={interactive && code ? () => onHoverCountry?.(code) : undefined}
+              data-map-country-id={country.selectionId}
+              onMouseEnter={interactive ? () => onHoverCountry?.(country.selectionId) : undefined}
               onMouseLeave={interactive ? () => onHoverCountry?.(undefined) : undefined}
-              onClick={interactive && code ? () => onSelectCountry?.(code) : undefined}
-              onKeyDown={interactive && code ? (event) => {
+              onClick={interactive ? () => onSelectCountry?.(country.selectionId) : undefined}
+              onKeyDown={interactive ? (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
-                  onSelectCountry?.(code)
+                  onSelectCountry?.(country.selectionId)
                 }
               } : undefined}
             />

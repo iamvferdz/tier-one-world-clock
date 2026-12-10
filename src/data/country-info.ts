@@ -5,6 +5,7 @@ import countryPopulations from 'country-json/src/country-by-population.json'
 import countryAreas from 'country-json/src/country-by-surface-area.json'
 
 export interface CountryInfo {
+  name: string
   capital?: string
   population?: number
   area?: number
@@ -49,6 +50,7 @@ export function getCountryInfo(countryCode: string): CountryInfo | undefined {
   const currencyCodes = activeCurrencyCodes.length ? activeCurrencyCodes : country.currency
 
   return {
+    name: country.name,
     capital: country.capital.trim() || undefined,
     population: findCountryNumber(populationByCountry, sourceNames),
     area: findCountryNumber(areaByCountry, sourceNames),

@@ -3,7 +3,7 @@ import { CalendarClock, Clock3, Globe2, Heart, LocateFixed, Map as MapIcon, Moon
 import { getAllCountries, getCountryForTimezone, getTimezonesForCountry, type Country } from 'countries-and-timezones'
 import { cities, type ClockCity } from './data'
 import { getCountryInfo } from './data/country-info'
-import DayNightMap, { countryCodeAtLocation, type MapLocation } from './DayNightMap'
+import DayNightMap, { countrySelectionIdAtLocation, type MapLocation } from './DayNightMap'
 import { clockParts, offsetLabel } from './lib/time'
 import logoUrl from '../logo.png'
 import SiteFooter from './SiteFooter'
@@ -121,14 +121,22 @@ function App() {
   }))
   const mapCountry = countryById.get(mapCountryId)
   const mapCountryTimezones = mapCountry ? getTimezonesForCountry(mapCountry.id) ?? [] : []
-  const previewCountry = countryById.get(hoveredMapCountryId ?? mapCountryId)
-  const previewCountryInfo = previewCountry ? getCountryInfo(previewCountry.id) : undefined
-  const previewTimezone = previewCountry?.id === mapCountryId && mapTimezone
+  const isCountryPreview = Boolean(hoveredMapCountryId && hoveredMapCountryId !== mapCountryId)
+  const previewCountryId = (isCountryPreview ? hoveredMapCountryId : mapCountryId) ?? ''
+  const previewCountry = countryById.get(previewCountryId)
+  const previewCountryInfo = previewCountryId && !previewCountryId.startsWith('map:')
+    ? getCountryInfo(previewCountryId)
+    : undefined
+  const previewCountryName = previewCountry?.name
+    ?? previewCountryInfo?.name
+    ?? (previewCountryId.startsWith('map:') ? previewCountryId.slice(4) : undefined)
+  const previewCountryFlag = previewCountry?.id ?? (previewCountryInfo ? previewCountryId : '')
+  const previewTimezone = !isCountryPreview && mapTimezone
     ? mapTimezone
-    : String(previewCountry?.timezones[0] ?? localTimezone)
-  const previewTime = clockParts(displayedMapTime, previewTimezone, showSeconds)
-  const previewDayPart = timeOfDay(previewTime.hour)
-  const PreviewDayPartIcon = previewDayPart.Icon
+    : String(previewCountry?.timezones[0] ?? '')
+  const previewTime = previewTimezone ? clockParts(displayedMapTime, previewTimezone, showSeconds) : undefined
+  const previewDayPart = previewTime ? timeOfDay(previewTime.hour) : undefined
+  const PreviewDayPartIcon = previewDayPart?.Icon
   const ThemeIcon = theme === 'dark' ? Sun : Moon
 
   const addClock = () => {
@@ -183,10 +191,15 @@ function App() {
     setFavoriteTimezones((current) => current.filter((value) => value !== timezone))
   }
   const selectMapCountry = (countryId: string) => {
+    if (!countryId) {
+      setMapCountryId('')
+      setMapTimezone('')
+      setHoveredMapCountryId(undefined)
+      return
+    }
     const country = countryById.get(countryId)
-    if (!country) return
-    const zones = getTimezonesForCountry(country.id) ?? []
-    setMapCountryId(country.id)
+    const zones = country ? getTimezonesForCountry(country.id) ?? [] : []
+    setMapCountryId(countryId)
     setMapTimezone(String(zones.find((timezone) => String(timezone.name) === localTimezone)?.name ?? zones[0]?.name ?? ''))
     setHoveredMapCountryId(undefined)
   }
@@ -203,7 +216,7 @@ function App() {
       setLocation(currentLocation)
       setLocationStatus('located')
       setLocationError('')
-      const countryId = countryCodeAtLocation(currentLocation)
+      const countryId = countrySelectionIdAtLocation(currentLocation)
       if (countryId) selectMapCountry(countryId)
     }, (error) => {
       setLocationStatus('error')
@@ -383,20 +396,22 @@ function App() {
           </section>
           <div className="map-explorer-layout">
             <aside className="map-country-panel" aria-live="polite">
-              <span className="map-panel-eyebrow"><Globe2 size={14} /> {hoveredMapCountryId ? 'COUNTRY PREVIEW' : location && mapCountry ? 'YOUR LOCATION' : 'SELECTED COUNTRY'}</span>
-              {previewCountry ? <>
-                <div className="map-country-title"><span>{countryFlag(previewCountry.id)}</span><div><h2>{previewCountry.name}</h2><p>{previewTimezone.split('/')[0] || 'Local region'} region</p></div></div>
-                {!hoveredMapCountryId && mapCountryTimezones.length > 1 && <label className="map-timezone-select">Time zone
+              <span className="map-panel-eyebrow"><Globe2 size={14} /> {isCountryPreview ? 'COUNTRY PREVIEW' : 'SELECTED COUNTRY'}</span>
+              {previewCountryName ? <>
+                <div className="map-country-title"><span>{previewCountryFlag ? countryFlag(previewCountryFlag) : <Globe2 size={22} />}</span><div><h2>{previewCountryName}</h2><p>{previewTimezone ? `${previewTimezone.split('/')[0]} region` : 'Time zone data unavailable'}</p></div></div>
+                {!isCountryPreview && mapCountryTimezones.length > 1 && <label className="map-timezone-select">Time zone
                   <select value={mapTimezone} onChange={(event) => setMapTimezone(event.target.value)}>
                     {mapCountryTimezones.map((timezone) => <option key={timezone.name} value={timezone.name}>{timezone.name.split('/').pop()?.replace(/_/g, ' ')} · {timezone.name}</option>)}
                   </select>
                 </label>}
-                <div className="map-country-time">
-                  <span><PreviewDayPartIcon size={16} /> {previewDayPart.label}</span>
-                  <strong className={showSeconds ? 'with-seconds' : undefined}>{previewTime.time}<small>{previewTime.period}</small></strong>
-                  <p>{previewTime.date} <i>·</i> {offsetLabel(displayedMapTime, previewTimezone)}</p>
-                </div>
-                {previewCountryInfo && <section className="map-country-facts" aria-label={`${previewCountry.name} facts`}>
+                {previewTime && previewDayPart && PreviewDayPartIcon
+                  ? <div className="map-country-time">
+                    <span><PreviewDayPartIcon size={16} /> {previewDayPart.label}</span>
+                    <strong className={showSeconds ? 'with-seconds' : undefined}>{previewTime.time}<small>{previewTime.period}</small></strong>
+                    <p>{previewTime.date} <i>·</i> {offsetLabel(displayedMapTime, previewTimezone)}</p>
+                  </div>
+                  : <p className="map-country-time-unavailable">Local time zone data is unavailable for this map region.</p>}
+                {previewCountryInfo && <section className="map-country-facts" aria-label={`${previewCountryName} facts`}>
                   <dl>
                     <dt>Capital</dt><dd>{previewCountryInfo.capital ?? 'Not available'}</dd>
                     <dt>Population</dt><dd>{previewCountryInfo.population === undefined ? 'Not available' : `${new Intl.NumberFormat('en-US').format(previewCountryInfo.population)} (2018 est.)`}</dd>
@@ -417,8 +432,8 @@ function App() {
                 showSeconds={showSeconds}
                 location={location}
                 clocks={mapClocks}
-                selectedCountryCode={mapCountryId}
-                hoveredCountryCode={hoveredMapCountryId}
+                selectedCountryId={mapCountryId}
+                hoveredCountryId={hoveredMapCountryId}
                 onSelectCountry={selectMapCountry}
                 onHoverCountry={setHoveredMapCountryId}
               />
