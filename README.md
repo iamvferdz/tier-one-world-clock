@@ -28,6 +28,7 @@ npm run preview
 - View a clearly labeled upload-time heuristic in a 24-hour chart, choose a country/time zone and weekday, save favorite upload markets in this browser, and follow the official YouTube Audience report link for channel-specific data.
 - Compare the selected market's live time with your own local time on the upload planner.
 - View a live day/night map on the homepage or open its full-page, interactive view to inspect countries and their local times.
+- Select a country on the full map to see its capital, population estimate, area, currencies, languages, and calling code.
 - See continent names on the full day/night map.
 - Use the map page's UTC timeline to preview the day/night boundary at another time, or return to live time; its longitude ruler shows approximate solar times around the world.
 - See favorited clock names on the map; locations for clocks without a known city position use an approximate country-center marker.
@@ -37,6 +38,8 @@ npm run preview
 - No account, sign-in, backend, or YouTube integration is required.
 - Find VFERDZ's membership, social, GitHub, and contact links in the shared footer; the business-inquiry form opens a prefilled email draft in the visitor's email app.
 - Display the VFERDZ logo in the site header and footer, and use it as the browser icon.
+
+Country facts are bundled for offline use. Population values come from the bundled dataset's 2018 estimates and may be outdated; missing facts are shown as unavailable. See [third-party notices](./THIRD_PARTY_NOTICES.md) for data sources and licenses.
 
 ## License
 

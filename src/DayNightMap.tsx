@@ -1,13 +1,15 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { geoCentroid, geoCircle, geoContains, geoEqualEarth, geoGraticule10, geoPath } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { numericToAlpha2 } from 'i18n-iso-countries'
 import world from 'world-atlas/countries-110m.json'
-import { Moon, Sun } from 'lucide-react'
+import { Minus, Moon, Plus, RotateCcw, Sun } from 'lucide-react'
 import { clockParts } from './lib/time'
 
 const width = 1000
 const height = 520
+const minZoom = 1
+const maxZoom = 5
 const projection = geoEqualEarth().fitSize([width, height], { type: 'Sphere' })
 const path = geoPath(projection)
 const landPath = path(feature(world, world.objects.land)) ?? ''
@@ -58,6 +60,25 @@ function normalizeLongitude(longitude: number) {
   return ((longitude + 540) % 360) - 180
 }
 
+function constrainZoom(scale: number, x: number, y: number) {
+  return {
+    scale,
+    x: Math.max(width * (1 - scale), Math.min(0, x)),
+    y: Math.max(height * (1 - scale), Math.min(0, y)),
+  }
+}
+
+function keepLabelSizeTransform(x: number, y: number, scale: number) {
+  const inverseScale = 1 / scale
+  return `translate(${x} ${y}) scale(${inverseScale}) translate(${-x} ${-y})`
+}
+
+function zoomAround(current: { scale: number; x: number; y: number }, scale: number, x: number, y: number) {
+  const nextScale = Math.max(minZoom, Math.min(maxZoom, scale))
+  const ratio = nextScale / current.scale
+  return constrainZoom(nextScale, x - (x - current.x) * ratio, y - (y - current.y) * ratio)
+}
+
 function getSubsolarPoint(date: Date) {
   const julianDate = date.getTime() / 86_400_000 + 2_440_587.5
   const days = julianDate - 2_451_545
@@ -98,6 +119,13 @@ export default function DayNightMap({
   onSelectCountry,
   onHoverCountry,
 }: DayNightMapProps) {
+  const [mapZoom, setMapZoom] = useState({ scale: 1, x: 0, y: 0 })
+  const [isPanning, setIsPanning] = useState(false)
+  const dragStart = useRef<{ pointerId: number; clientX: number; clientY: number; x: number; y: number; moved: boolean; countryCode?: string } | null>(null)
+  const suppressClick = useRef(false)
+  const mapSvgRef = useRef<SVGSVGElement>(null)
+  const mapZoomRef = useRef(mapZoom)
+  mapZoomRef.current = mapZoom
   const minute = Math.floor(now.getTime() / 60_000)
   const { nightPath, locationPoint, clockPoints } = useMemo(() => {
     const sun = getSubsolarPoint(new Date(minute * 60_000))
@@ -132,11 +160,97 @@ export default function DayNightMap({
     }
   }, [clocks, location, minute])
 
+  const zoomAt = (scale: number, x: number, y: number) => {
+    setMapZoom((current) => zoomAround(current, scale, x, y))
+  }
+
+  useEffect(() => {
+    const svg = mapSvgRef.current
+    if (!interactive || !svg) return
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const bounds = svg.getBoundingClientRect()
+      const x = (event.clientX - bounds.left) * width / bounds.width
+      const y = (event.clientY - bounds.top) * height / bounds.height
+      setMapZoom((current) => zoomAround(current, current.scale * (event.deltaY < 0 ? 1.15 : 1 / 1.15), x, y))
+    }
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      suppressClick.current = false
+      const countryCode = event.target instanceof Element
+        ? event.target.closest<SVGPathElement>('[data-map-country-code]')?.dataset.mapCountryCode
+        : undefined
+      dragStart.current = {
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        x: mapZoomRef.current.x,
+        y: mapZoomRef.current.y,
+        moved: false,
+        countryCode,
+      }
+      svg.setPointerCapture(event.pointerId)
+      setIsPanning(true)
+    }
+    const handlePointerMove = (event: PointerEvent) => {
+      const start = dragStart.current
+      if (!start || start.pointerId !== event.pointerId) return
+      const bounds = svg.getBoundingClientRect()
+      const deltaX = (event.clientX - start.clientX) * width / bounds.width
+      const deltaY = (event.clientY - start.clientY) * height / bounds.height
+      if (!start.moved && Math.hypot(deltaX, deltaY) > 3) start.moved = true
+      if (!start.moved) return
+      setMapZoom((current) => constrainZoom(current.scale, start.x + deltaX, start.y + deltaY))
+    }
+    const handlePointerEnd = (event: PointerEvent) => {
+      const start = dragStart.current
+      if (!start || start.pointerId !== event.pointerId) return
+      suppressClick.current = true
+      dragStart.current = null
+      setIsPanning(false)
+      if (svg.hasPointerCapture(event.pointerId)) {
+        svg.releasePointerCapture(event.pointerId)
+      }
+      if (event.type === 'pointerup' && !start.moved && start.countryCode) {
+        onSelectCountry?.(start.countryCode)
+      }
+    }
+    const handleClickCapture = (event: MouseEvent) => {
+      if (!suppressClick.current || event.detail === 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      suppressClick.current = false
+    }
+    svg.addEventListener('wheel', handleWheel, { passive: false })
+    svg.addEventListener('pointerdown', handlePointerDown)
+    svg.addEventListener('pointermove', handlePointerMove)
+    svg.addEventListener('pointerup', handlePointerEnd)
+    svg.addEventListener('pointercancel', handlePointerEnd)
+    svg.addEventListener('click', handleClickCapture, true)
+    return () => {
+      svg.removeEventListener('wheel', handleWheel)
+      svg.removeEventListener('pointerdown', handlePointerDown)
+      svg.removeEventListener('pointermove', handlePointerMove)
+      svg.removeEventListener('pointerup', handlePointerEnd)
+      svg.removeEventListener('pointercancel', handlePointerEnd)
+      svg.removeEventListener('click', handleClickCapture, true)
+    }
+  }, [interactive])
+
+  const zoomBy = (factor: number) => zoomAt(mapZoom.scale * factor, width / 2, height / 2)
+
   return (
-    <div className={`daynight-map ${compact ? 'daynight-map-compact' : ''}`}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="daynight-map-title daynight-map-description">
+    <div className={`daynight-map ${compact ? 'daynight-map-compact' : ''}${interactive ? ' daynight-map-interactive' : ''}`}>
+      <svg
+        className={isPanning ? 'map-is-panning' : undefined}
+        ref={mapSvgRef}
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-labelledby="daynight-map-title daynight-map-description"
+      >
         <title id="daynight-map-title">Live day and night world map</title>
-        <desc id="daynight-map-description">A world map with continent names and the night side shaded, updated for the current time.</desc>
+        <desc id="daynight-map-description">A world map with continent names and the night side shaded, updated for the current time. On the full map, use the mouse wheel or zoom controls to zoom and drag to pan.</desc>
         <defs>
           <linearGradient id="ocean-gradient" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#17374b" />
@@ -144,6 +258,7 @@ export default function DayNightMap({
           </linearGradient>
           <clipPath id="world-globe-clip"><path d={spherePath} /></clipPath>
         </defs>
+        <g transform={interactive ? `translate(${mapZoom.x} ${mapZoom.y}) scale(${mapZoom.scale})` : undefined}>
         <path d={spherePath} fill="url(#ocean-gradient)" />
         <g clipPath="url(#world-globe-clip)">
           <path d={landPath} fill="#87c9a8" />
@@ -164,6 +279,7 @@ export default function DayNightMap({
               tabIndex={interactive ? 0 : undefined}
               aria-label={interactive ? country.name : undefined}
               aria-pressed={interactive && code ? code === selectedCountryCode : undefined}
+              data-map-country-code={code}
               onMouseEnter={interactive && code ? () => onHoverCountry?.(code) : undefined}
               onMouseLeave={interactive ? () => onHoverCountry?.(undefined) : undefined}
               onClick={interactive && code ? () => onSelectCountry?.(code) : undefined}
@@ -177,21 +293,29 @@ export default function DayNightMap({
           })}
           <path d={nightPath} fill="none" stroke="#f4c078" strokeOpacity=".85" strokeWidth="1.5" pointerEvents="none" />
           {!compact && <g className="map-continent-labels" pointerEvents="none" aria-hidden="true">
-            {continentLabels.map(({ name, point }) => <text key={name} x={point[0]} y={point[1]}>{name}</text>)}
+            {continentLabels.map(({ name, point }) => <text key={name} x={point[0]} y={point[1]} transform={keepLabelSizeTransform(point[0], point[1], mapZoom.scale)}>{name}</text>)}
           </g>}
           {clockPoints.map(({ city, favorite, point }, index) => <g key={`${city}-${index}`} className={`map-clock-marker${favorite ? ' map-clock-marker-favorite' : ''}`} aria-label={`${favorite ? 'Favorite' : 'Country'} clock: ${city}`}>
             <circle cx={point[0]} cy={point[1]} r="3.5" />
-            <text x={point[0] + 7} y={point[1] - 5}>{city}</text>
+            <text x={point[0] + 7} y={point[1] - 5} transform={keepLabelSizeTransform(point[0], point[1], mapZoom.scale)}>{city}</text>
             <title>{city} {favorite ? 'favorite' : 'country'} clock location</title>
           </g>)}
           {locationPoint && <g className="user-location-marker" aria-label="Your location">
             <circle cx={locationPoint[0]} cy={locationPoint[1]} r="13" className="location-marker-halo" />
             <circle cx={locationPoint[0]} cy={locationPoint[1]} r="5" className="location-marker-dot" />
-            <text x={locationPoint[0] + 9} y={locationPoint[1] - 8} className="location-marker-label">YOU</text>
+            <text x={locationPoint[0] + 9} y={locationPoint[1] - 8} transform={keepLabelSizeTransform(locationPoint[0], locationPoint[1], mapZoom.scale)} className="location-marker-label">YOU</text>
           </g>}
         </g>
         <path d={spherePath} fill="none" stroke="#496274" strokeWidth="1.5" />
+        </g>
       </svg>
+      {interactive && <div className="map-zoom-controls" aria-label="Map zoom controls">
+        <span>Zoom in, then drag to pan</span>
+        <button type="button" aria-label="Zoom in" title="Zoom in" disabled={mapZoom.scale >= maxZoom} onClick={() => zoomBy(1.25)}><Plus size={15} /></button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" disabled={mapZoom.scale <= minZoom} onClick={() => zoomBy(1 / 1.25)}><Minus size={15} /></button>
+        <span className="map-zoom-level">{Math.round(mapZoom.scale * 100)}%</span>
+        <button type="button" aria-label="Reset map zoom" title="Reset map zoom" disabled={mapZoom.scale === minZoom && mapZoom.x === 0 && mapZoom.y === 0} onClick={() => setMapZoom({ scale: 1, x: 0, y: 0 })}><RotateCcw size={14} /></button>
+      </div>}
       {!compact && <div className="map-legend">
         <span><Sun size={15} /> Daylight</span>
         <span><Moon size={14} /> Night</span>

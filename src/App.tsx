@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CalendarClock, Clock3, Globe2, Heart, LocateFixed, Map as MapIcon, Moon, Plus, Star, Sun, Sunrise, Sunset, Timer, X } from 'lucide-react'
 import { getAllCountries, getCountryForTimezone, getTimezonesForCountry, type Country } from 'countries-and-timezones'
 import { cities, type ClockCity } from './data'
+import { getCountryInfo } from './data/country-info'
 import DayNightMap, { countryCodeAtLocation, type MapLocation } from './DayNightMap'
 import { clockParts, offsetLabel } from './lib/time'
 import logoUrl from '../logo.png'
@@ -121,6 +122,7 @@ function App() {
   const mapCountry = countryById.get(mapCountryId)
   const mapCountryTimezones = mapCountry ? getTimezonesForCountry(mapCountry.id) ?? [] : []
   const previewCountry = countryById.get(hoveredMapCountryId ?? mapCountryId)
+  const previewCountryInfo = previewCountry ? getCountryInfo(previewCountry.id) : undefined
   const previewTimezone = previewCountry?.id === mapCountryId && mapTimezone
     ? mapTimezone
     : String(previewCountry?.timezones[0] ?? localTimezone)
@@ -394,6 +396,17 @@ function App() {
                   <strong className={showSeconds ? 'with-seconds' : undefined}>{previewTime.time}<small>{previewTime.period}</small></strong>
                   <p>{previewTime.date} <i>·</i> {offsetLabel(displayedMapTime, previewTimezone)}</p>
                 </div>
+                {previewCountryInfo && <section className="map-country-facts" aria-label={`${previewCountry.name} facts`}>
+                  <dl>
+                    <dt>Capital</dt><dd>{previewCountryInfo.capital ?? 'Not available'}</dd>
+                    <dt>Population</dt><dd>{previewCountryInfo.population === undefined ? 'Not available' : `${new Intl.NumberFormat('en-US').format(previewCountryInfo.population)} (2018 est.)`}</dd>
+                    <dt>Area</dt><dd>{previewCountryInfo.area === undefined ? 'Not available' : `${new Intl.NumberFormat('en-US').format(previewCountryInfo.area)} km²`}</dd>
+                    <dt>Currency</dt><dd>{previewCountryInfo.currencies.length ? previewCountryInfo.currencies.join(', ') : 'Not available'}</dd>
+                    <dt>Languages</dt><dd>{previewCountryInfo.languages.length ? previewCountryInfo.languages.join(', ') : 'Not available'}</dd>
+                    <dt>Calling code</dt><dd>{previewCountryInfo.callingCodes.length ? previewCountryInfo.callingCodes.join(', ') : 'Not available'}</dd>
+                  </dl>
+                  <p className="map-country-data-note">Bundled data works offline. Population figures are 2018 estimates and may be outdated. Sources: <a href="https://github.com/annexare/Countries" target="_blank" rel="noreferrer">country facts</a> and <a href="https://github.com/samayo/country-json" target="_blank" rel="noreferrer">population and area</a>.</p>
+                </section>}
               </> : <p className="map-country-empty">Hover over or select a country on the map to see its local time.</p>}
               {location && <p className="location-confirmation"><LocateFixed size={13} /> Your current position is marked on the map.</p>}
             </aside>

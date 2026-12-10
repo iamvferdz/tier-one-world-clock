@@ -67,6 +67,16 @@ a { color: inherit; text-decoration: none; }
 .map-preview-heading > button:hover { border-color: #80504c; background: #2a2022; }
 .daynight-map { width: 100%; overflow: hidden; border-radius: 9px; background: #122335; }
 .daynight-map svg { display: block; width: 100%; height: auto; }
+.daynight-map-interactive { position: relative; }
+.daynight-map-interactive svg { cursor: grab; touch-action: none; user-select: none; }
+.daynight-map-interactive svg.map-is-panning { cursor: grabbing; }
+.map-zoom-controls { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; align-items: center; gap: 5px; padding: 5px; border: 1px solid #526775; border-radius: 7px; background: #101c2beF; color: #b7c5d0; }
+.map-zoom-controls > span:first-child { padding: 0 5px; font-size: 8px; white-space: nowrap; }
+.map-zoom-controls > button { width: 27px; height: 27px; display: grid; place-items: center; padding: 0; border: 1px solid #435866; border-radius: 5px; background: #203241; color: #d7ecf7; }
+.map-zoom-controls > button:hover:not(:disabled) { border-color: #75b8d5; background: #294254; }
+.map-zoom-controls > button:focus-visible { outline: 2px solid #75b8d5; outline-offset: 2px; }
+.map-zoom-controls > button:disabled { cursor: default; opacity: .45; }
+.map-zoom-controls .map-zoom-level { min-width: 34px; color: #d7ecf7; font-size: 8px; text-align: center; }
 .map-continent-labels text { fill: #fff; stroke: #0a1a29; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; dominant-baseline: middle; font-size: 18px; font-weight: 750; letter-spacing: 1px; opacity: .94; }
 .daynight-map-compact { border: 1px solid #344858; }
 .daynight-map-card { padding: 15px; border: 1px solid #344858; border-radius: 12px; background: #101c2b; box-shadow: 0 16px 48px #0003; }
@@ -116,6 +126,12 @@ a { color: inherit; text-decoration: none; }
 .map-country-time > strong small { margin-left: 4px; color: var(--muted); font-size: 9px; }
 .map-country-time > p { margin: 5px 0 0; color: #aebdc6; font-size: 8px; }
 .map-country-time > p i { color: var(--accent); font-style: normal; padding: 0 3px; }
+.map-country-facts { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); }
+.map-country-facts dl { display: grid; grid-template-columns: 67px minmax(0,1fr); gap: 7px 8px; margin: 0; font-size: 9px; line-height: 1.4; }
+.map-country-facts dt { color: var(--muted); }
+.map-country-facts dd { min-width: 0; margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.map-country-data-note { margin: 11px 0 0; color: var(--dim); font-size: 7px; line-height: 1.5; }
+.map-country-data-note a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .map-country-empty { margin: 16px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .location-confirmation { display: flex; align-items: center; gap: 5px; margin: 12px 0 0; color: #8fe0b6; font-size: 8px; line-height: 1.4; }
 .daynight-map-card { min-width: 0; }
@@ -353,6 +369,9 @@ a { color: inherit; text-decoration: none; }
   .map-preview-heading > button { flex: 0 0 auto; padding: 0 8px; font-size: 9px; }
   .map-preview-heading h2 { font-size: 12px; }
   .daynight-map-card { padding: 7px; }
+  .map-zoom-controls { top: 6px; right: 6px; gap: 3px; padding: 3px; }
+  .map-zoom-controls > span:first-child { display: none; }
+  .map-zoom-controls > button { width: 25px; height: 25px; }
   .map-legend { flex-wrap: wrap; gap: 10px; font-size: 9px; }
   .map-live-note { width: 100%; margin-left: 0; }
   .local-date { margin-right: 0; align-self: flex-end; padding-bottom: 3px; font-size: 10px; }
